@@ -18,7 +18,7 @@ jobs:
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
 
       # package.json pins bun@1.4.2; `latest` overrode it, so CI and the
       # developer machine could resolve different installs from the same lock.
@@ -26,13 +26,15 @@ jobs:
         with:
           bun-version: 1.4.2
 
-      # A sticky disk mounts the package cache in ~3s with no size cap, which
-      # beats downloading the same tarballs on every run.
-      - name: Mount the Bun package cache
-        uses: useblacksmith/stickydisk@v1
+      # Restoring the package cache beats downloading the same tarballs on
+      # every run.
+      - name: Restore the Bun package cache
+        uses: actions/cache@v6
         with:
-          key: ${{ github.repository }}-bun-cache
           path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-cache-${{ hashFiles('plugins/cc-shannon-statusline/bun.lock', 'plugins/cc-shannon-statusline/bun.lockb') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-cache-
 
       - name: Install
         working-directory: plugins/cc-shannon-statusline
@@ -62,7 +64,7 @@ jobs:
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
 
       # No `cache: npm`: this repo has no lockfile for setup-node to key on,
       # and asking it to cache one fails the step outright.
