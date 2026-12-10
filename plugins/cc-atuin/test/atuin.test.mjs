@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { register } from "../hooks/register.js";
 import {
   ATUIN_AUTHOR,
   endArgs,
@@ -78,4 +79,22 @@ test("parseHistoryId trims and rejects empty output", () => {
   assert.equal(parseHistoryId(""), null);
   assert.equal(parseHistoryId("   "), null);
   assert.equal(parseHistoryId(null), null);
+});
+
+test("a rejected Bash call closes exactly its own history entry and propagates the error", async () => {
+  let bash;
+  register((event, options, handler) => {
+    if (event === "tool.call" && options.tool === "Bash") bash = handler;
+  });
+  const calls = [];
+  const host = {
+    session: { cwd: async () => "/work" },
+    process: { run: async (argv) => {
+      calls.push(argv);
+      return { exitCode: 0, stdout: "entry-7", stderr: "" };
+    } },
+  };
+  const failure = new Error("tool interrupted");
+  await assert.rejects(bash(host, { command: "example" }, async () => { throw failure; }), error => error === failure);
+  assert.deepEqual(calls, [startArgs("example"), endArgs("entry-7", 1)]);
 });

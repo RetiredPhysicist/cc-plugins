@@ -144,13 +144,15 @@ export function register(on) {
     });
     const historyId = started.exitCode === 0 ? parseHistoryId(started.stdout) : null;
 
-    const result = await next(e);
-
-    if (historyId) {
-      const exitCode = result?.isError || result?.deny ? 1 : 0;
+    if (!historyId) return next(e);
+    let exitCode = 1;
+    try {
+      const result = await next(e);
+      exitCode = result?.isError || result?.deny ? 1 : 0;
+      return result;
+    } finally {
       await runAtuin($, endArgs(historyId, exitCode), { cwd, timeoutMs: ATUIN_TIMEOUT_MS });
     }
-    return result;
   });
 
   // Open the search pane.
